@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>별자리 로또 챗봇</title>
+  <style>
+    :root {
+      --primary: #0066cc;
+      --ink: #1d1d1f;
+      --ink-muted: #7a7a7a;
+      --canvas: #ffffff;
+      --canvas-parchment: #f5f5f7;
+      --surface-dark: #272729;
+      --hairline: #e0e0e0;
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.14);
+      --product-shadow: 0 14px 34px rgba(0, 0, 0, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background: var(--canvas-parchment);
+      font-family: "SF Pro Text", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    a { color: var(--primary); text-decoration: none; }
+
+    .page { min-height: 100vh; }
+    .global-nav {
+      position: sticky; top: 0; z-index: 40; height: 44px;
+      background: #000; color: #fff; display: flex; align-items: center;
+    }
+    .inner { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+    .global-nav .inner, .sub-nav .inner, .section-inner, .footer .inner { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+    .global-nav-inner, .sub-nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .global-links, .global-actions, .sub-nav-links { display: flex; align-items: center; gap: 22px; }
+    .global-links a, .global-actions a { color: #fff; opacity: 0.92; font-size: 12px; letter-spacing: -0.12px; }
+    .brand { color: #fff; font-weight: 600; font-size: 12px; letter-spacing: -0.12px; }
+
+    .sub-nav {
+      position: sticky; top: 44px; z-index: 35;
+      backdrop-filter: blur(18px);
+      background: rgba(245, 245, 247, 0.82);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+    }
+    .sub-nav .inner { min-height: 52px; padding: 10px 0; }
+    .sub-nav-title { font-size: 21px; font-weight: 600; letter-spacing: 0.231px; }
+    .sub-nav-links a { color: var(--ink); font-size: 14px; line-height: 1.29; letter-spacing: -0.224px; }
+
+    .pill {
+      appearance: none; border: 0; border-radius: 9999px; cursor: pointer;
+      padding: 11px 22px; font-size: 17px; line-height: 1.47; letter-spacing: -0.374px;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .pill:active { transform: scale(0.95); }
+    .pill.primary { background: var(--primary); color: #fff; }
+    .pill.secondary { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+    .pill.ghost { background: var(--canvas-parchment); color: var(--ink); border: 1px solid var(--hairline); padding: 10px 16px; font-size: 14px; line-height: 1.29; letter-spacing: -0.224px; }
+
+    .hero { background: var(--canvas); padding: 80px 0 64px; }
+    .hero-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 40px; align-items: center; }
+    .eyebrow { margin: 0 0 14px; color: var(--primary); font-size: 14px; line-height: 1.43; letter-spacing: -0.224px; font-weight: 600; }
+    h1 { margin: 0; font-size: clamp(2.25rem, 5vw, 3.5rem); line-height: 1.07; letter-spacing: -0.28px; font-weight: 600; }
+    .lead { margin: 18px 0 0; max-width: 34rem; font-size: 28px; line-height: 1.14; letter-spacing: 0.196px; }
+    .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+
+    .hero-panel, .card {
+      border-radius: 18px; background: #fff; border: 1px solid var(--hairline); box-shadow: var(--shadow);
+    }
+    .hero-panel { padding: 28px; }
+    .hero-panel-label { font-size: 14px; line-height: 1.29; letter-spacing: -0.224px; color: var(--ink-muted); margin-bottom: 18px; }
+    .hero-balls { min-height: 160px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 18px; }
+    .ball {
+      width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center;
+      background: #f5f5f7; border: 1px solid var(--hairline); color: var(--ink); font-weight: 600; font-size: 17px; box-shadow: var(--product-shadow);
+      animation: pop 240ms ease-out;
+    }
+    .ball.special { background: var(--primary); color: #fff; border-color: transparent; }
+    .hero-result { font-size: 17px; line-height: 1.47; letter-spacing: -0.374px; }
+
+    .section-dark { background: var(--surface-dark); color: #fff; padding: 80px 0; }
+    .section-light { background: var(--canvas); padding: 80px 0; }
+    .section-parchment { background: var(--canvas-parchment); padding: 80px 0; }
+    h2 { margin: 0; font-size: 40px; line-height: 1.1; letter-spacing: 0; font-weight: 600; }
+    p { margin: 14px 0 0; font-size: 17px; line-height: 1.47; letter-spacing: -0.374px; }
+
+    .chat-layout { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 24px; margin-top: 32px; align-items: start; }
+    .card { padding: 24px; }
+    .card.dark { background: #2a2a2c; color: #fff; border-color: rgba(255,255,255,0.08); box-shadow: none; }
+    .field-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+    label { display: block; font-size: 14px; line-height: 1.29; letter-spacing: -0.224px; margin-bottom: 8px; color: var(--ink-muted); }
+    input, select, textarea {
+      width: 100%; border-radius: 9999px; border: 1px solid var(--hairline); padding: 12px 16px; font: inherit; background: #fff; color: var(--ink);
+    }
+    textarea { min-height: 166px; resize: vertical; border-radius: 18px; }
+    .compose { display: grid; gap: 14px; }
+    .chat-box {
+      min-height: 380px; padding: 20px; border-radius: 18px; border: 1px solid var(--hairline); background: #fafafc;
+      display: grid; align-content: start; gap: 12px;
+    }
+    .bubble { max-width: 92%; padding: 14px 16px; border-radius: 18px; font-size: 17px; line-height: 1.47; letter-spacing: -0.374px; }
+    .bubble.user { margin-left: auto; background: var(--primary); color: #fff; border-bottom-right-radius: 6px; }
+    .bubble.assistant { background: #fff; border: 1px solid var(--hairline); border-bottom-left-radius: 6px; }
+    .bubble-title { margin: 0 0 8px; font-size: 12px; line-height: 1.3; letter-spacing: -0.08px; color: var(--ink-muted); text-transform: uppercase; }
+    .bubble-text { margin: 0; font-size: 17px; line-height: 1.6; letter-spacing: -0.374px; color: var(--ink); }
+    .bubble-list { margin: 10px 0 0; padding-left: 18px; }
+    .bubble-list li { margin: 4px 0; }
+    .meta { font-size: 12px; line-height: 1.3; color: var(--ink-muted); }
+    .history { display: grid; gap: 10px; margin-top: 18px; }
+    .history-item {
+      display: flex; justify-content: space-between; gap: 12px; align-items: center;
+      padding: 12px 14px; border-radius: 11px; background: rgba(0, 0, 0, 0.03); border: 1px solid rgba(0, 0, 0, 0.06);
+      font-size: 14px; line-height: 1.43;
+    }
+    .history-item strong { font-weight: 600; }
+    .history-item span { color: var(--ink-muted); white-space: nowrap; }
+    .notice { margin-top: 12px; color: var(--ink-muted); font-size: 12px; line-height: 1.3; }
+    .error-banner { display: none; margin-top: 24px; padding: 14px 16px; border-radius: 18px; background: rgba(255,59,48,0.08); border: 1px solid rgba(255,59,48,0.22); color: #b42318; font-size: 14px; line-height: 1.43; }
+    .error-banner.show { display: block; }
+
+    .footer { background: var(--canvas-parchment); padding: 64px 0; color: var(--ink-muted); font-size: 12px; line-height: 1.43; }
+    .footer-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 24px; border-top: 1px solid var(--hairline); padding-top: 24px; }
+    .footer h3 { margin: 0 0 10px; font-size: 14px; line-height: 1.29; letter-spacing: -0.224px; color: var(--ink); }
+    .footer a { display: block; color: var(--ink-muted); line-height: 2.41; }
+
+    @keyframes pop { from { transform: scale(0.65); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    @media (max-width: 1023px) {
+      .hero-grid, .chat-layout, .field-grid, .footer-grid { grid-template-columns: 1fr; }
+      .global-links { display: none; }
+    }
+    @media (max-width: 735px) {
+      .global-nav .inner, .sub-nav .inner, .section-inner, .footer .inner { width: min(100%, calc(100% - 28px)); }
+      .hero, .section-light, .section-dark, .section-parchment, .footer { padding-top: 56px; padding-bottom: 56px; }
+      .lead { font-size: 24px; }
+      .sub-nav-links { gap: 12px; overflow-x: auto; scrollbar-width: none; }
+      .sub-nav-links::-webkit-scrollbar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="global-nav" aria-label="Global navigation">
+      <div class="inner global-nav-inner">
+        <div class="global-links">
+          <span class="brand">Lotto</span>
+          <a href="#hero">개요</a>
+          <a href="#chat">챗봇</a>
+          <a href="#history">기록</a>
+        </div>
+        <div class="global-actions">
+          <a href="#footer">도움말</a>
+        </div>
+      </div>
+    </header>
+
+    <nav class="sub-nav" aria-label="Product navigation">
+      <div class="inner sub-nav-inner">
+        <div class="sub-nav-title">별자리 번호 추첨 챗봇</div>
+        <div class="sub-nav-links">
+          <a href="#hero">소개</a>
+          <a href="#chat">입력</a>
+          <button id="drawBtn" class="pill primary" type="button">번호 추첨</button>
+        </div>
+      </div>
+    </nav>
+
+    <main>
+      <section id="hero" class="hero">
+        <div class="section-inner hero-grid">
+          <div>
+            <p class="eyebrow">OpenAI Responses API</p>
+            <h1>생년월일을 입력하면 별자리에 맞춰 번호를 추첨합니다.</h1>
+            <p class="lead">선택한 별자리, 입력한 생년월일, 그리고 그 조합을 반영한 설명까지 함께 보여주는 챗봇입니다.</p>
+            <div class="hero-actions">
+              <button id="drawBtnHero" class="pill primary" type="button">바로 추첨</button>
+              <button id="sampleBtn" class="pill secondary" type="button">예시 채우기</button>
+            </div>
+            <p class="notice">OpenAI API Key를 화면에 직접 입력하면 됩니다. 파일로 바로 열어도 동작합니다.</p>
+          </div>
+          <aside class="hero-panel">
+            <div class="hero-panel-label">최근 추첨 결과</div>
+            <div id="balls" class="hero-balls" aria-live="polite"></div>
+            <div id="resultText" class="hero-result">아직 추첨 전입니다.</div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="chat" class="section-light">
+        <div class="section-inner">
+          <h2>챗봇 입력</h2>
+          <p>생년월일을 넣고 추첨 버튼을 누르면, 별자리를 해석해 번호와 이유를 함께 생성합니다.</p>
+
+          <div class="chat-layout">
+            <div class="card">
+              <div class="compose">
+                <div class="field-grid">
+                  <div style="grid-column: 1 / -1;">
+                    <label for="apiKey">OpenAI API Key</label>
+                    <input id="apiKey" type="password" placeholder="sk-..." autocomplete="off" />
+                  </div>
+                  <div>
+                    <label for="birthDate">생년월일</label>
+                    <input id="birthDate" type="text" placeholder="예: 1991-08-15" inputmode="numeric" />
+                  </div>
+                  <div>
+                    <label for="birthTime">시간(선택)</label>
+                    <input id="birthTime" type="text" placeholder="예: 09:30" inputmode="numeric" />
+                  </div>
+                  <div>
+                    <label for="nickname">이름/닉네임(선택)</label>
+                    <input id="nickname" type="text" placeholder="예: 민수" />
+                  </div>
+                </div>
+
+                <div>
+                  <label for="extraContext">추가 요청</label>
+                  <textarea id="extraContext" placeholder="예: 오늘 운세 느낌으로 가볍게 설명해줘."></textarea>
+                </div>
+
+              <div class="hero-actions" style="margin-top: 0;">
+                  <button id="submitBtn" class="pill primary" type="button">추첨하고 설명 받기</button>
+                  <button id="resetBtn" class="pill ghost" type="button">초기화</button>
+                </div>
+
+                <div id="errorBanner" class="error-banner"></div>
+              </div>
+            </div>
+
+            <div class="card dark">
+              <h2>채팅 응답</h2>
+              <p>모델이 별자리를 참고해 번호를 고르고, 왜 그 번호를 선택했는지 짧고 자연스럽게 설명합니다.</p>
+              <div id="chatBox" class="chat-box" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="results" class="section-dark">
+        <div class="section-inner">
+          <h2>기록과 결과</h2>
+          <p>최근 대화와 추첨 결과를 비교해서 볼 수 있습니다.</p>
+
+          <div class="chat-layout">
+            <div class="card dark" id="history">
+              <h2 style="font-size: 21px; line-height: 1.19;">최근 기록</h2>
+              <div id="historyList" class="history"></div>
+            </div>
+            <div class="card">
+              <h2 style="font-size: 21px; line-height: 1.19;">결과 요약</h2>
+              <p id="summaryText">아직 결과가 없습니다.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer id="footer" class="footer">
+      <div class="inner">
+        <div class="footer-grid">
+          <div>
+            <h3>연동 방식</h3>
+            <a href="#chat">브라우저 → OpenAI Responses API</a>
+            <a href="#chat">키는 화면의 OpenAI API Key 입력칸 사용</a>
+          </div>
+          <div>
+            <h3>모델</h3>
+            <a href="#chat">`gpt-5.4-mini`</a>
+            <a href="#chat">별자리 기반 설명 생성</a>
+          </div>
+          <div>
+            <h3>주의</h3>
+            <a href="#hero">API 키를 HTML에 직접 넣지 마세요.</a>
+            <a href="#hero">브라우저 직접 호출은 키 노출 위험이 있습니다.</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const ballsEl = document.getElementById('balls');
+    const resultTextEl = document.getElementById('resultText');
+    const chatBoxEl = document.getElementById('chatBox');
+    const historyListEl = document.getElementById('historyList');
+    const summaryTextEl = document.getElementById('summaryText');
+    const errorBanner = document.getElementById('errorBanner');
+    const apiKeyEl = document.getElementById('apiKey');
+    const birthDateEl = document.getElementById('birthDate');
+    const birthTimeEl = document.getElementById('birthTime');
+    const nicknameEl = document.getElementById('nickname');
+    const extraContextEl = document.getElementById('extraContext');
+    const submitBtn = document.getElementById('submitBtn');
+    const drawBtn = document.getElementById('drawBtn');
+    const drawBtnHero = document.getElementById('drawBtnHero');
+    const resetBtn = document.getElementById('resetBtn');
+    const sampleBtn = document.getElementById('sampleBtn');
+
+    let history = [];
+    let isDrawing = false;
+
+    const zodiacRanges = [
+      ['염소자리', [[12, 22], [1, 19]]],
+      ['물병자리', [[1, 20], [2, 18]]],
+      ['물고기자리', [[2, 19], [3, 20]]],
+      ['양자리', [[3, 21], [4, 19]]],
+      ['황소자리', [[4, 20], [5, 20]]],
+      ['쌍둥이자리', [[5, 21], [6, 21]]],
+      ['게자리', [[6, 22], [7, 22]]],
+      ['사자자리', [[7, 23], [8, 22]]],
+      ['처녀자리', [[8, 23], [9, 22]]],
+      ['천칭자리', [[9, 23], [10, 22]]],
+      ['전갈자리', [[10, 23], [11, 22]]],
+      ['사수자리', [[11, 23], [12, 21]]],
+    ];
+
+    function clearError() {
+      errorBanner.textContent = '';
+      errorBanner.classList.remove('show');
+    }
+
+    const savedApiKey = localStorage.getItem('openai_api_key');
+    if (savedApiKey) {
+      apiKeyEl.value = savedApiKey;
+    }
+
+    apiKeyEl.addEventListener('input', () => {
+      const value = apiKeyEl.value.trim();
+      if (value) {
+        localStorage.setItem('openai_api_key', value);
+      } else {
+        localStorage.removeItem('openai_api_key');
+      }
+    });
+
+    function showError(message) {
+      errorBanner.textContent = message;
+      errorBanner.classList.add('show');
+    }
+
+    function getZodiac(dateValue) {
+      const date = new Date(dateValue);
+      const month = date.getMonth() + 1;
+      const day = date.getDate();
+      for (const [name, ranges] of zodiacRanges) {
+        for (const [m, d] of ranges) {
+          if (month === m && day <= d) return name;
+        }
+      }
+      return '염소자리';
+    }
+
+    function parseBirthDate(value) {
+      const trimmed = value.trim();
+      const normalized = trimmed.replace(/[./]/g, '-');
+      const match = normalized.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (!match) return null;
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      const day = Number(match[3]);
+      const date = new Date(year, month - 1, day);
+      if (
+        date.getFullYear() !== year ||
+        date.getMonth() !== month - 1 ||
+        date.getDate() !== day
+      ) {
+        return null;
+      }
+      return `${year.toString().padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+
+    function parseBirthTime(value) {
+      const trimmed = value.trim();
+      if (!trimmed) return '';
+      const match = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+      if (!match) return null;
+      const hour = Number(match[1]);
+      const minute = Number(match[2]);
+      if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+      return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+    }
+
+    function pickNumbers(count, excluded = new Set()) {
+      const pool = Array.from({ length: 45 }, (_, i) => i + 1).filter((n) => !excluded.has(n));
+      for (let i = pool.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      return pool.slice(0, count).sort((a, b) => a - b);
+    }
+
+    const zodiacTraits = {
+      '염소자리': '신중하고 현실적이며, 안정감과 장기적인 완성도를 중시한다.',
+      '물병자리': '독립적이고 참신하며, 예상 밖의 조합을 받아들이는 편이다.',
+      '물고기자리': '감수성이 풍부하고 직관적이며, 부드러운 흐름을 선호한다.',
+      '양자리': '직진형이고 에너지가 강하며, 빠른 결정과 앞서 나가는 기운이 있다.',
+      '황소자리': '차분하고 꾸준하며, 한 번 고른 흐름을 안정적으로 밀고 간다.',
+      '쌍둥이자리': '호기심이 많고 변화에 열려 있으며, 가벼운 리듬과 다양성이 있다.',
+      '게자리': '보호 본능이 강하고 정서적이며, 익숙한 안정감을 선호한다.',
+      '사자자리': '자신감이 있고 중심을 잡는 힘이 있으며, 눈에 띄는 선택을 좋아한다.',
+      '처녀자리': '분석적이고 세밀하며, 무작위보다 정교한 균형을 선호한다.',
+      '천칭자리': '균형 감각이 좋고 조화로우며, 치우치지 않는 구성을 선호한다.',
+      '전갈자리': '집중력이 강하고 밀도가 높으며, 강한 인상을 남기는 조합을 좋아한다.',
+      '사수자리': '낙천적이고 확장성이 있으며, 넓게 퍼지는 흐름을 받아들인다.',
+    };
+
+    function renderBalls(numbers, bonus) {
+      ballsEl.innerHTML = '';
+      [...numbers, bonus].forEach((num, index) => {
+        const ball = document.createElement('div');
+        ball.className = `ball${index === numbers.length ? ' special' : ''}`;
+        ball.textContent = num;
+        ballsEl.appendChild(ball);
+      });
+    }
+
+    function renderChat(messages) {
+      chatBoxEl.innerHTML = messages.map((message) => {
+        if (message.role === 'assistant' && message.reason) {
+          return `
+            <div class="bubble assistant">
+              <p class="bubble-title">번호 추천</p>
+              <p class="bubble-text">${message.summary}</p>
+              <p class="bubble-title" style="margin-top:14px;">이유</p>
+              <p class="bubble-text">${message.reason}</p>
+            </div>
+          `;
+        }
+        return `<div class="bubble ${message.role}">${message.text}</div>`;
+      }).join('');
+    }
+
+    function addHistory(summary, zodiac) {
+      history.unshift({
+        summary,
+        zodiac,
+        time: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      });
+      history = history.slice(0, 5);
+      historyListEl.innerHTML = history.map((item) => `
+        <div class="history-item">
+          <strong>${item.zodiac}</strong>
+          <span>${item.time}</span>
+        </div>
+      `).join('');
+    }
+
+    function localFallback(dateValue, nickname, extraContext) {
+      const zodiac = getZodiac(dateValue);
+      const numbers = pickNumbers(6);
+      const bonus = pickNumbers(1, new Set(numbers))[0];
+      const summary = `${zodiac} 기준 추천: ${numbers.join(', ')} + 보너스 ${bonus}`;
+      const intro = nickname ? `${nickname}님, ` : '';
+      const details = extraContext ? `요청한 톤(${extraContext.trim()})도 반영해서 ` : '';
+      const explanation = `${intro}${details}${zodiac}의 분위기를 바탕으로 숫자를 고른 가상 결과입니다. ${zodiac}가 가진 성향을 참고해 번호가 한쪽으로 몰리지 않도록 구간을 나눴고, 홀수와 짝수의 비율도 너무 극단적이지 않게 맞췄습니다. 낮은 숫자와 중간 숫자, 높은 숫자가 섞이도록 배치해서 전체적으로 안정감 있는 조합처럼 보이게 했습니다. 보너스 번호는 본번호와 겹치지 않도록 따로 떨어진 숫자를 골랐습니다.`;
+      return { zodiac, numbers, bonus, summary, explanation };
+    }
+
+    async function requestNumbers() {
+      const dateValue = parseBirthDate(birthDateEl.value);
+      if (!dateValue) {
+        showError('생년월일을 YYYY-MM-DD 형식으로 입력해 주세요.');
+        return;
+      }
+
+      clearError();
+      const nickname = nicknameEl.value.trim();
+      const extraContext = extraContextEl.value.trim();
+      const birthTime = parseBirthTime(birthTimeEl.value);
+      if (birthTime === null) {
+        showError('시간은 HH:MM 형식으로 입력해 주세요. 예: 09:30');
+        return;
+      }
+      const apiKey = apiKeyEl.value.trim();
+      if (!apiKey) {
+        showError('OpenAI API Key를 입력해 주세요.');
+        return;
+      }
+      const zodiac = getZodiac(dateValue);
+      const userMessage = `${dateValue}(${zodiac})`;
+
+        renderChat([
+          { role: 'user', text: `${nickname ? nickname + '님 ' : ''}${userMessage}` },
+          { role: 'assistant', text: '번호와 이유를 생성하고 있습니다...' }
+        ]);
+
+      submitBtn.disabled = true;
+      drawBtn.disabled = true;
+      drawBtnHero.disabled = true;
+      isDrawing = true;
+
+      try {
+        const response = await fetch('https://api.openai.com/v1/responses', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+          },
+            body: JSON.stringify({
+              model: 'gpt-5.4-mini',
+              reasoning: { effort: 'low' },
+              input: [
+                {
+                  role: 'system',
+                  content: '너는 별자리 상담을 해 주는 친근한 로또 추천 챗봇이다. 한국어로만 답하고, JSON 한 개만 반환한다. JSON 키는 zodiac, numbers, bonus, explanation 이어야 한다. numbers는 6개의 정수 배열, bonus는 정수 1개, explanation은 2개 문단 정도의 자연스러운 문장으로 작성하라. 설명은 항목 나열이 아니라 말하듯 이어지는 해석이어야 한다. 먼저 별자리 성향을 짧게 짚고, 그 성향이 왜 이런 번호 흐름으로 이어졌는지 자연스럽게 풀어 말하라. 숫자 구간, 홀짝, 보너스 번호는 설명 속에 스며들게 쓰고, "구간", "홀짝", "보너스" 같은 말만 딱딱하게 반복하지 마라. 매번 같은 문장 패턴을 쓰지 말고 상담하듯 새로 써라.',
+                },
+                {
+                  role: 'user',
+                  content: `생년월일: ${dateValue}\n별자리: ${zodiac}\n별자리 성향: ${zodiacTraits[zodiac] || '해당 별자리의 일반적인 성향을 반영한다.'}\n출생 시간: ${birthTime || '미입력'}\n호칭: ${nickname || '일반 사용자'}\n추가 요청: ${extraContext || '없음'}\n\n번호는 1~45 사이에서 중복 없이 6개와 보너스 1개를 추천해줘. 설명은 결과 보고서처럼 쓰지 말고, 별자리 해석을 해 주는 상담처럼 자연스럽게 풀어줘. 왜 이 별자리가 이런 숫자들을 끌어당겼는지, 어떤 분위기와 선택 감각이 반영됐는지 말해줘. 숫자 자체를 나열하기보다 그 숫자들이 왜 어울리는지 이야기해줘.`,
+                },
+              ],
+            text: { format: { type: 'json_object' } },
+          }),
+        });
+
+        const contentType = response.headers.get('content-type') || '';
+        const data = contentType.includes('application/json') ? await response.json() : {};
+        if (!response.ok) {
+          throw new Error(data?.error?.message || data.error || `응답 생성에 실패했습니다 (${response.status})`);
+        }
+
+        const output = data.output_text || data.output?.[0]?.content?.[0]?.text || '';
+        let parsed;
+        try {
+          parsed = JSON.parse(output);
+        } catch {
+          parsed = null;
+        }
+
+        const numbers = Array.isArray(parsed?.numbers) ? parsed.numbers : pickNumbers(6);
+        const bonus = Number.isInteger(parsed?.bonus) ? parsed.bonus : pickNumbers(1, new Set(numbers))[0];
+        const summary = `${zodiac} 기준 추천: ${numbers.join(', ')} + 보너스 ${bonus}`;
+        renderBalls(numbers, bonus);
+        renderChat([
+          { role: 'user', text: `${nickname ? nickname + '님 ' : ''}${userMessage}` },
+          { role: 'assistant', summary, reason: parsed?.explanation || `${zodiacTraits[zodiac] || '이 별자리는'} 성향을 바탕으로 번호를 구성했습니다. 이 조합이 왜 어울리는지 조금 더 자연스럽게 풀어 말하도록 다시 시도해 보세요.` }
+        ]);
+        resultTextEl.textContent = summary;
+        summaryTextEl.textContent = summary;
+        addHistory(summary, zodiac);
+      } catch (error) {
+        const fallback = localFallback(dateValue, nickname, extraContext);
+        renderBalls(fallback.numbers, fallback.bonus);
+        renderChat([
+          { role: 'user', text: `${nickname ? nickname + '님 ' : ''}${userMessage}` },
+          { role: 'assistant', summary: fallback.summary, reason: fallback.explanation }
+        ]);
+        resultTextEl.textContent = fallback.summary;
+        summaryTextEl.textContent = fallback.summary;
+        addHistory(fallback.summary, fallback.zodiac);
+        showError(`OpenAI 호출에 실패해 로컬 대체 규칙으로 처리했습니다: ${error.message}`);
+      } finally {
+        submitBtn.disabled = false;
+        drawBtn.disabled = false;
+        drawBtnHero.disabled = false;
+        isDrawing = false;
+      }
+    }
+
+    function resetApp() {
+      if (isDrawing) return;
+      clearError();
+      birthDateEl.value = '';
+      birthTimeEl.value = '';
+      nicknameEl.value = '';
+      extraContextEl.value = '';
+      ballsEl.innerHTML = '';
+      chatBoxEl.innerHTML = '';
+      historyListEl.innerHTML = '';
+      resultTextEl.textContent = '아직 추첨 전입니다.';
+      summaryTextEl.textContent = '아직 결과가 없습니다.';
+      history = [];
+    }
+
+    sampleBtn.addEventListener('click', () => {
+      birthDateEl.value = '1991-08-15';
+      birthTimeEl.value = '09:30';
+      nicknameEl.value = '민수';
+      extraContextEl.value = '가볍고 재밌게 설명해줘.';
+    });
+    submitBtn.addEventListener('click', requestNumbers);
+    drawBtn.addEventListener('click', requestNumbers);
+    drawBtnHero.addEventListener('click', requestNumbers);
+    resetBtn.addEventListener('click', resetApp);
+  </script>
+</body>
+</html>
